@@ -1,0 +1,8 @@
+event	buffer	lease
+take	B0	F101
+take	B1	F102
+give	B0	F101
+take	B0	F103
+give	B1	F102
+give	B0	F103
+drain	-	-

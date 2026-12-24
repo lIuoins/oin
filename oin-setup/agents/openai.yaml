@@ -1,0 +1,6 @@
+interface:
+  display_name: "oin-setup"
+  short_description: "配置子代理（实习生）的模型与推理强度，手动管理全局回复规则"
+  default_prompt: "$oin-setup 介绍可用功能，并给出配置子代理和管理全局回复规则的示例。"
+policy:
+  allow_implicit_invocation: false
