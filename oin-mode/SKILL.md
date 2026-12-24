@@ -27,7 +27,7 @@ description: OIN 软件与嵌入式工程任务总控。按目标、风险和范
 6. **编写代码** → 先明确数据结构、状态和所有权。跨函数契约变化必须用 oin-architect 核对接口及调用方。只读讲解不触发设计改造。
 7. **调试故障** → 应用“修复根因”，用直接证据检验假设。至少两种依赖同一前提的修复均未通过同一项检查时，先“检验共同前提”，再决定下一步。
 8. **测量、采信或报告实测性能数字前** → 应用“解释测量结果”和 oin-benchmark-checklist，核对正确性、工作量、分母与噪声。版本号和配置常量不触发。
-9. **撰写回复或文稿** → 遵循用户当前明确要求，专项技能的具体回复要求优先于全局回复偏好。复杂交付按[evidence.md · 验收与证据](references/evidence.md)核对结果和证据。工程文档、PR 和提交信息用 oin-technical-writing，润色用 oin-unslop。
+9. **撰写回复或文稿** → 遵循用户当前明确要求，专项技能的具体回复要求优先于全局回复偏好。复杂交付按[evidence.md · 验收与证据](references/evidence.md)核对结果和证据。工程文档、PR 和提交信息用 oin-technical-writing，文本去 AI 化或润色时使用 oin-unslop。
 10. **长任务或无人值守** → 使用 oin-show-me-your-work 记录决策、证据和未决项。禁止额外写入时只在回复中交接。
 11. **连接设备、烧录或板测前** → 必须用 oin-verification 核对目标、授权、资源独占和恢复条件。仅构建或分析日志不连接设备。
 12. **交付前** → 对照用户目标逐项核对验收条件、触发要求和证据。宣布实现、修复或交付物完成前应用“证明结果有效”，检查实际产物和行为。编译通过只证明构建。
@@ -91,17 +91,17 @@ Lite 和独立管理操作跳过索引。常用流程直达[bug-fix.md · 缺陷
 ### 通用软件工程（engineering）
 
 5. [oin-architect · 架构设计、方案选型、接口契约、类型与状态所有权](../engineering/oin-architect/SKILL.md)
-6. [oin-figure-it-out · 大型迁移、复杂改造与无现成流程时的自主推进](../engineering/oin-figure-it-out/SKILL.md)
-7. [oin-blast-radius · 接口变更、下游影响与回退](../engineering/oin-blast-radius/SKILL.md)
-8. [oin-interrogate · 对抗式审查、缺陷发现与独立复验](../engineering/oin-interrogate/SKILL.md)
+6. [oin-figure-it-out · 复杂任务自主解决，设计流程、分步验证并记录决策](../engineering/oin-figure-it-out/SKILL.md)
+7. [oin-blast-radius · 变更影响范围、连锁风险与回退路径](../engineering/oin-blast-radius/SKILL.md)
+8. [oin-interrogate · 对抗式审查、设计假设检验与独立复核](../engineering/oin-interrogate/SKILL.md)
 9. [oin-tdd · 测试驱动、低成本缺陷复现](../engineering/oin-tdd/SKILL.md)
-10. [oin-benchmark-checklist · 性能基准、提速与回退](../engineering/oin-benchmark-checklist/SKILL.md)
+10. [oin-benchmark-checklist · 性能基准测试与测量结果可信度审查](../engineering/oin-benchmark-checklist/SKILL.md)
 11. [oin-create-verification-skill · 生成并试跑项目验证技能](../engineering/oin-create-verification-skill/SKILL.md)
 
 ### 嵌入式工程（embedded）
 
 12. [oin-firmware-architect · 固件分层、启动与资源预算](../embedded/oin-firmware-architect/SKILL.md)
-13. [oin-debug · 复位、卡死、丢帧，先保留现场再分流](../embedded/oin-debug/SKILL.md)
+13. [oin-debug · 嵌入式故障诊断与根因定位，先保留现场](../embedded/oin-debug/SKILL.md)
 14. [oin-review · 固件或驱动只读审查](../embedded/oin-review/SKILL.md)
 15. [oin-verification · 固件构建、主机测试、仿真、授权烧录与板级验收](../embedded/oin-verification/SKILL.md)
 16. [oin-c-cpp · 类型、对象寿命、未定义行为与 ABI](../embedded/oin-c-cpp/SKILL.md)
@@ -113,15 +113,15 @@ Lite 和独立管理操作跳过索引。常用流程直达[bug-fix.md · 缺陷
 
 20. [oin-how · 代码理解、现有架构、模块职责与运行调用链](../learning/oin-how/SKILL.md)
 21. [oin-why · 历史变更、设计动机与技术决策追溯](../learning/oin-why/SKILL.md)
-22. [oin-teach · 通俗讲解、专业术语教学](../learning/oin-teach/SKILL.md)
+22. [oin-teach · 知识讲解、术语教学与专业表达](../learning/oin-teach/SKILL.md)
 
 ### 工程治理（quality）
 
 23. [oin-show-me-your-work · 长任务决策、证据与交接](../quality/oin-show-me-your-work/SKILL.md)
-24. [oin-reflect · 对话复盘与技能改进建议](../quality/oin-reflect/SKILL.md)
+24. [oin-reflect · 对话复盘、经验提炼与技能改进建议](../quality/oin-reflect/SKILL.md)
 25. [oin-correct · 已证实的重复工程错误治理与防复发](../quality/oin-correct/SKILL.md)
 
 ### 文档与表达（writing）
 
-26. [oin-technical-writing · 工程文档、PR 与提交信息](../writing/oin-technical-writing/SKILL.md)
-27. [oin-unslop · 润色与消除套话](../writing/oin-unslop/SKILL.md)
+26. [oin-technical-writing · 技术文档、PR 描述与提交消息的编写和审阅](../writing/oin-technical-writing/SKILL.md)
+27. [oin-unslop · 文本去 AI 化与润色](../writing/oin-unslop/SKILL.md)
