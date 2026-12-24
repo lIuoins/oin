@@ -118,7 +118,7 @@ OIN 用[专业技能](#技能速查)说明具体问题怎么查，用[工作流�
 
 ## 工作流程速查
 
-总控按任务选择以下 [15 个工作流程](oin-mode/workflows.md)。这些流程是内部指引，不能当作独立技能调用。
+总控按任务选择以下 [14 个工作流程](oin-mode/workflows.md)。这些流程是内部指引，不能当作独立技能调用。
 
 | 工作流程 | 适用场景 | 主要执行内容 |
 |---|---|---|
@@ -136,7 +136,6 @@ OIN 用[专业技能](#技能速查)说明具体问题怎么查，用[工作流�
 | [`pause-safely.md` · 安全暂停](oin-mode/playbooks/pause-safely.md) | 现在需要停手 | 停止新增动作，说明哪些操作仍在进行或结果未知 |
 | [`session-pickup.md` · 会话恢复](oin-mode/playbooks/session-pickup.md) | 换会话后接着做 | 对照交接记录和实际文件，找到可以安全继续的位置 |
 | [`authoring-a-skill.md` · 编写与修改技能](oin-mode/playbooks/authoring-a-skill.md) | 把重复操作整理成技能 | 查找已有入口，核对新指引的适用范围、引用和验证方式 |
-| [`eval.md` · 对照评估](oin-mode/playbooks/eval.md) | 比较技能、规则或提示词改动前后的实际表现 | 固定任务、环境和评分标准，在隔离条件下对比两版的产物、错误和副作用，区分改善、回退和证据不足的情况。 |
 
 ## 技能速查
 
@@ -221,6 +220,6 @@ OIN 用[专业技能](#技能速查)说明具体问题怎么查，用[工作流�
 
 在其他项目中新开 Codex 会话，输入 `$`，能选到 `oin-mode` 即可开始使用。回复偏好可[单独设置](#可选设置)。
 
-## 灵感来源与致谢
+## 灵感来源
 
-设计 OIN 时，参考了土豆姐（Poteto）分享的提示词。她在 [pstack 的项目介绍](https://github.com/cursor/plugins/tree/main/pstack?utm_source=chatgpt.com) 中谈到，先让一个 AI 写出高质量、可验证的代码，才有信心把更多任务交给多个 AI 并行处理。
+设计 OIN 时，参考了土豆姐（Poteto）分享的提示词。她在 [pstack 的项目介绍](https://github.com/cursor/plugins/tree/main/pstack?utm_source=chatgpt.com) 
