@@ -1,6 +1,6 @@
 ---
 name: oin-technical-writing
-description: 编写或审阅技术文档、RFC、README、PR 描述和提交消息时使用。用 Diátaxis 组织文档，结合 Google 开发者写作、简化技术英语和全球英语规则，减少理解歧义。
+description: 用于编写或审阅技术文档、RFC、README、PR 描述和提交消息。按读者需求用 Diátaxis 组织文档，结合 Google 开发者写作、简化技术英语和全球英语规则，消除歧义。
 ---
 
 # 技术写作
