@@ -65,7 +65,7 @@ check('install-rules.mjs',dir => {
     assert(claudeText.startsWith(userNote));
     assert(claudeText.includes('/oin-mode') && !claudeText.includes('$oin-mode'));
     assert(agyText.includes('/oin-mode') && !agyText.includes('$oin-mode'));
-    assert(existsSync(join(claudeHome,'CLAUDE.md.bak')));
+    assert(!existsSync(join(claudeHome,'CLAUDE.md.bak')));
     // 3. 再次检查应为 current
     const again = call(['--check']);
     assert.equal(again.data.find(x=>x.id==='codex').rules.communication,'current');

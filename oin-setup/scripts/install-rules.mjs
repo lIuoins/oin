@@ -2,7 +2,7 @@
 // Node 18+。统一管理 Codex / Claude Code / Antigravity 的全局 OIN 规则受管区块。
 import { createHash, randomUUID } from 'node:crypto';
 import {
-    copyFileSync, existsSync, lstatSync, readFileSync,
+    existsSync, lstatSync, readFileSync,
     renameSync, unlinkSync, writeFileSync
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -195,17 +195,14 @@ function removeRuleFromText(raw, rule) {
     return { action: 'remove', next: bom + (merged ? merged.replace(/\n*$/, '\n') : '') };
 }
 
-function writeAtomicWithBackup(target, content, existed) {
+function writeAtomic(target, content) {
     const dir = dirname(target);
     const tmp = join(dir, `.oin-rules-${randomUUID()}.tmp`);
-    const bak = `${target}.bak`;
     try {
         writeFileSync(tmp, content, 'utf8');
         if (readUtf8Strict(tmp) !== content) throw new Error(`临时文件回读不一致: ${tmp}`);
-        if (existed) copyFileSync(target, bak);
         renameSync(tmp, target);
         if (readUtf8Strict(target) !== content) throw new Error(`写入后回读不一致: ${target}`);
-        return existed ? bak : null;
     } finally {
         if (existsSync(tmp)) {
             try { unlinkSync(tmp); } catch { /* 清理临时文件失败不影响主结果 */ }
@@ -221,7 +218,6 @@ function processAgent(agent, ruleKeys, mode) {
         installed: agent.installed,
         rules: {},
         applied: false,
-        backup: null,
         error: null,
     };
     if (!agent.installed) return report;
@@ -258,7 +254,7 @@ function processAgent(agent, ruleKeys, mode) {
         }
 
         if ((mode === 'apply' || mode === 'uninstall') && changed) {
-            report.backup = writeAtomicWithBackup(agent.target, working, existed);
+            writeAtomic(agent.target, working);
             report.applied = true;
         }
     } catch (err) {
@@ -291,7 +287,7 @@ function printReports(reports, mode) {
             console.log(`  目标：${r.path}`);
         } else {
             const tail = r.applied
-                ? (r.backup ? `（已写入，备份：${r.backup}）` : '（已写入）')
+                ? '（已写入）'
                 : (mode === 'check' ? '（仅检查，未写入）' : '');
             console.log(`- [${r.label}] ${status}${tail}`);
             console.log(`  目标：${r.path}`);

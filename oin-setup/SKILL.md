@@ -42,7 +42,7 @@ description: 查看 OIN 设置用法。自动调用脚本检查、安装、更�
 
 1. 执行 `node oin-setup/scripts/install-rules.mjs --check`（默认 `--rule all`，按需传 `--target codex,claude,antigravity`）。`current` 表示已是本版，报告并停止；检查请求到此为止。
 2. 仅讨论、要求暂不写入、未授权、模板异常或与用户意图冲突时不写入。
-3. 满足条件时执行同一脚本的 `--apply` 或 `--uninstall`（脚本自动保留其他内容、备份 `.bak` 并拦截异常路径、篡改及超限），完成后再 `--check` 复核并报告结果，提示新会话核对生效情况。
+3. 满足条件时执行同一脚本的 `--apply` 或 `--uninstall`（脚本自动保留其他内容，并拦截异常路径、篡改及超限），完成后再 `--check` 复核并报告结果，提示新会话核对生效情况。
 4. 旧版 [communication.ps1](scripts/communication.ps1) 仅作 Codex/PowerShell 7.2+ 历史兼容保留，不再作为默认入口。
 
 ## 子代理偏好（通用）

@@ -40,7 +40,7 @@ OIN 支持 Codex、Claude Code 和 Antigravity（反重力）。
 - [回复偏好](oin-setup/references/communication.md)（独立区块 `OIN:communication`）：统一回复语言、表达风格、证据要求和修改清单。
 - [空技能调用用法提示](oin-setup/references/usage.md)（独立区块 `OIN:usage`）：仅发送技能名时只展示用法并停止，不切换或中断任务。
 
-安装脚本会自动检测本机已安装的平台，只操作官方全局规则文件内的 OIN 受管区块。更新时保留原有其他内容，并在覆盖已有文件前生成 `.bak` 备份。
+安装脚本会自动检测本机已安装的平台，只操作官方全局规则文件内的 OIN 受管区块。更新时保留原有其他内容。
 
 以下两种方式二选一：
 
