@@ -29,9 +29,25 @@ OIN 支持 Codex、Claude Code 和 Antigravity（反重力）。
 
 ### 1. 安装技能目录
 
-将本仓库复制到对应平台的技能目录（见[支持平台](#支持平台)）。保留相对目录结构，跳过私有配置，覆盖已有文件前先确认。
+用 Codex、Claude Code 或 Antigravity 打开本仓库根目录，直接发送以下提示词：
 
-安装后在其他项目中新开会话，输入 `$`（Codex）或 `/`（Claude Code / Antigravity），确认能选到 `oin-mode`。
+```text
+请将当前仓库中的 OIN 技能安装到本机对应的用户级技能目录。
+
+目标目录（仅安装到当前平台，跳过未安装的平台）：
+- Codex：~/.codex/skills/oin
+- Claude Code：~/.claude/skills/oin
+- Antigravity：~/.gemini/config/skills/oin
+
+要求：
+1. 只安装到当前正在使用的平台（如本机仅装了 Codex，则只处理 Codex，忽略其余目录）。
+2. 保留仓库的相对目录结构。
+3. 跳过 .git 和 *.local.json 等私有配置。
+4. 若目标目录已存在同名文件，覆盖前先列出并征得我的确认。
+5. 安装完成后汇报实际写入路径与跳过的平台，并提醒我新开会话用 oin-setup 验证。
+```
+
+安装后在其他项目中新开会话，发送 `$oin-setup`（Codex）或 `/oin-setup`（Claude Code / Antigravity），能完整列出设置指令即说明安装成功。
 
 ### 2. 可选：安装全局规则
 
