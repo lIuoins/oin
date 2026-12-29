@@ -193,7 +193,7 @@ check('check-leases.mjs',dir => {
 
 check('lint',dir => {
     run(process.execPath,['scripts/lint-skills.mjs']);
-    for (const sub of ['scripts','oin-mode/agents','oin-mode/references','oin-setup/references']) mkdirSync(join(dir,sub),{recursive:true});
+    for (const sub of ['scripts','oin-mode/agents','oin-mode/references','oin-mode/playbooks','oin-mode/principles','oin-setup/references']) mkdirSync(join(dir,sub),{recursive:true});
     const script = 'scripts/lint-skills.mjs';
     copyFileSync(join(root,script),join(dir,script));
     const lint = (status,...args) => run(process.execPath,[script,...args],status,dir);
@@ -201,11 +201,19 @@ check('lint',dir => {
     const policy = join(dir,'oin-mode/agents/openai.yaml');
     const delegation = join(dir,'oin-mode/references/delegation.md');
     const usage = join(dir,'oin-setup/references/usage.md');
-    const base = '---\nname: oin-mode\ndescription: 示例\n---\n\n## 技能选择表\n\n保留正文\n';
+    const comm = join(dir,'oin-setup/references/communication.md');
+    const workflows = join(dir,'oin-mode/workflows.md');
+    const principles = join(dir,'oin-mode/principles.md');
+    const base = '---\nname: oin-mode\ndescription: 示例\n---\n\n## 强制执行规则\n\n- **全档底线**：第 1 条\n- **按档升级**：第 2 条\n\n1. **规则一**\n2. **规则二**\n\n## 技能选择表\n\n保留正文\n';
     writeFileSync(usage,'## 空技能调用用法提示\n\n规则正文\n');
+    writeFileSync(comm,'## 回复偏好\n\n规则正文\n');
+    writeFileSync(join(dir,'oin-mode/playbooks/example.md'),'# 示例流程\n');
+    writeFileSync(join(dir,'oin-mode/principles/example.md'),'# 示例原则\n');
+    writeFileSync(workflows,'| [示例流程](playbooks/example.md) |\n');
+    writeFileSync(principles,'| [示例原则](principles/example.md) |\n');
     writeFileSync(delegation,'## 角色表\n\n| 角色标识 | 显示名 | 约定文件 | 职责边界 |\n|---|---|---|---|\n');
     writeFileSync(file,base.replace('## 技能选择表','**仅查看用法** old\n\n## 技能选择表'));
-    writeFileSync(join(dir,'README.md'),'| [\x60$oin-mode\x60](oin-mode/SKILL.md) | 示例 |\n');
+    writeFileSync(join(dir,'README.md'),'| [\x60$oin-mode\x60](oin-mode/SKILL.md) | 示例 |\n1 个技能，1 条核心原则，1 个场景流程\n');
     writeFileSync(policy,'policy:\n  allow_implicit_invocation: true\n');
     assert.match(lint(1),/显式调用/);
     writeFileSync(policy,read(join(root,'oin-mode/agents/openai.yaml')));
@@ -217,6 +225,29 @@ check('lint',dir => {
     writeFileSync(usage,'错误的开头\n');
     assert.match(lint(1),/缺少全局空技能调用用法提示原文/);
     writeFileSync(usage,'## 空技能调用用法提示\n\n规则正文\n');
+    writeFileSync(comm,'错误的开头\n');
+    assert.match(lint(1),/缺少全局回复偏好原文/);
+    writeFileSync(comm,'## 回复偏好\n\n'+'a'.repeat(24000));
+    assert.match(lint(1),/24000 字节上限/);
+    writeFileSync(comm,'\uFEFF## 回复偏好\n\n规则正文\n');
+    assert.match(lint(1),/UTF-8 BOM/);
+    writeFileSync(comm,'## 回复偏好\n\n规则正文\n');
+    writeFileSync(workflows,'| 空 |\n');
+    assert.match(lint(1),/工作流程索引/);
+    writeFileSync(workflows,'| [示例流程](playbooks/example.md) |\n');
+    writeFileSync(principles,'| 空 |\n');
+    assert.match(lint(1),/工程原则索引/);
+    writeFileSync(principles,'| [示例原则](principles/example.md) |\n');
+    writeFileSync(join(dir,'README.md'),'| [\x60$oin-mode\x60](oin-mode/SKILL.md) | 示例 |\n1 个技能，9 条核心原则，9 个场景流程\n');
+    const countOut = lint(1);
+    assert.match(countOut,/核心原则数应为 1/);
+    assert.match(countOut,/场景流程数应为 1/);
+    writeFileSync(join(dir,'README.md'),'| [\x60$oin-mode\x60](oin-mode/SKILL.md) | 示例 |\n1 个技能，1 条核心原则，1 个场景流程\n');
+    writeFileSync(file,base.replace('第 2 条','第 1 条'));
+    const tierOut = lint(1);
+    assert.match(tierOut,/重复引用条号 1/);
+    assert.match(tierOut,/第 2 条未纳入/);
+    writeFileSync(file,base);
     writeFileSync(policy,'policy:\n  allow_implicit_invocation: "false"\n');
     assert.match(lint(1),/显式调用/);
     writeFileSync(policy,read(join(root,'oin-mode/agents/openai.yaml')));
@@ -342,4 +373,22 @@ check('feature map',dir=>{
     lint(0,/疑似功能未被索引/);
     writeFileSync(index,'## 功能\n[搜索](search.md)\n[缺失](missing.md)');
     lint(1,/无效功能链接/);
+});
+
+check('sync-skill-tables.mjs',dir => {
+    run(process.execPath,['scripts/sync-skill-tables.mjs','--check']);
+    for (const sub of ['scripts','oin-mode']) mkdirSync(join(dir,sub),{recursive:true});
+    const script = 'scripts/sync-skill-tables.mjs';
+    copyFileSync(join(root,script),join(dir,script));
+    const sync = (status,...args) => run(process.execPath,[script,...args],status,dir);
+    writeFileSync(join(dir,'oin-mode/SKILL.md'),
+        '---\nname: oin-mode\ndescription: 示例总控。其余说明\n---\n\n## 技能选择表\n\n### 核心管理（根目录）\n\n1. [oin-setup · 设置工具](../oin-setup/SKILL.md)\n');
+    writeFileSync(join(dir,'README.md'),'# 标题\n\n## 技能列表\n\n旧内容\n\n## 下节\n');
+    assert.match(sync(1,'--check'),/不一致/);
+    assert.match(sync(0),/已同步/);
+    const readme = read(join(dir,'README.md'));
+    assert(readme.includes('| [`$oin-mode`](oin-mode/SKILL.md) | 示例总控 |'));
+    assert(readme.includes('| [`$oin-setup`](oin-setup/SKILL.md) | 设置工具 |'));
+    assert(readme.includes('## 下节'));
+    assert.match(sync(0,'--check'),/已同步/);
 });

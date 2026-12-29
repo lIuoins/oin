@@ -35,24 +35,15 @@ description: 查看 OIN 设置用法。自动调用脚本检查、安装、更�
 | 仅回复偏好（可选） | `communication` | `OIN:communication` | [communication.md · 回复偏好原文](references/communication.md) |
 | 仅空技能提示（可选） | `usage` | `OIN:usage` | [usage.md · 空技能调用用法提示原文](references/usage.md) |
 
-各智能体官方全局路径（未检测到配置目录的平台自动跳过）：
+目标路径与调用前缀见 [README · 支持平台](../README.md#支持平台)；未检测到配置目录的平台由脚本自动跳过。
 
-| 智能体 | 全局规则文件 | 调用前缀适配 |
-|---|---|---|
-| Codex | `$CODEX_HOME/AGENTS.md`（默认 `~/.codex/AGENTS.md`） | 保留 `$oin-` |
-| Claude Code | `$CLAUDE_CONFIG_DIR/CLAUDE.md`（默认 `~/.claude/CLAUDE.md`） | 自动转为 `/oin-` |
-| Antigravity | `~/.gemini/config/AGENTS.md` | 自动转为 `/oin-`（校验 24,000 字节上限） |
+- **检查指令**：直接执行 `--check`，只读报告状态和路径，不写入。
+- **安装 / 更新 / 卸载指令**：视为本轮已明确授权，先 `--check` 确认无异常后**直接紧接着执行 `--apply` 或 `--uninstall`**，无需二次追问；若脚本跳过异常平台，说明原因，不强行覆盖。
 
-- **检查指令**：直接执行 `--check`，只读报告各平台状态和目标路径，不写入。
-- **安装 / 更新 / 卸载指令**：视为本轮已明确授权，先自动 `--check` 确认动作与目标，无异常时**直接紧接着执行 `--apply` 或 `--uninstall`**，无需二次追问；若发现异常（如受管区被手动改过、`AGENTS.override.md` 生效、超上限或权限不足），只跳过异常平台并说明原因，不强行覆盖。
-
-1. 使用 Node.js 18+ 运行 [install-rules.mjs · 跨平台规则管理](scripts/install-rules.mjs)，先执行只读检查（默认 `--rule all`，按需传 `--target codex,claude,antigravity`）：
-   `node oin-setup/scripts/install-rules.mjs --check`
-   核对输出中的目标路径和动作（`create` / `append` / `update` / `current` / `remove`），不展示私人内容。`current` 表示已是本版，直接报告并停止。检查请求到此为止。
+1. 执行 `node oin-setup/scripts/install-rules.mjs --check`（默认 `--rule all`，按需传 `--target codex,claude,antigravity`）。`current` 表示已是本版，报告并停止；检查请求到此为止。
 2. 仅讨论、要求暂不写入、未授权、模板异常或与用户意图冲突时不写入。
-3. 满足执行条件时使用同一脚本执行 `--apply`（卸载用 `--uninstall`），保留其他规则及另一受管区块；覆盖已有文件前脚本会自动备份为 `<目标文件>.bak`。执行后再次 `--check` 核对最终状态（`current` 或 `absent`），报告实际结果，提示新会话核对生效情况。
-4. 存在有效的 Codex `AGENTS.override.md`、符号链接、编码异常、标记损坏、用户编辑过受管区、超过平台单文件上限或权限不足时，脚本会跳过并报错；保留现场并说明影响，不改写其他文件或绕过保护。
-5. 旧版 [communication.ps1](scripts/communication.ps1) 仅作 Codex/PowerShell 7.2+ 历史兼容保留，不再作为默认入口。
+3. 满足条件时执行同一脚本的 `--apply` 或 `--uninstall`（脚本自动保留其他内容、备份 `.bak` 并拦截异常路径、篡改及超限），完成后再 `--check` 复核并报告结果，提示新会话核对生效情况。
+4. 旧版 [communication.ps1](scripts/communication.ps1) 仅作 Codex/PowerShell 7.2+ 历史兼容保留，不再作为默认入口。
 
 ## 子代理偏好（通用）
 

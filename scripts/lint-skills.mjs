@@ -67,9 +67,40 @@ function explicitPolicy(raw) {
 }
 
 scan('');
+for (const [file, text] of docs) {
+    if (text.startsWith('\uFEFF')) fail(file, '不应包含 UTF-8 BOM');
+}
 const usageFile = 'oin-setup/references/usage.md';
 const usageText = (docs.get(usageFile) || '').replace(/^\uFEFF/, '');
 if (!usageText.startsWith('## 空技能调用用法提示')) fail(usageFile, '缺少全局空技能调用用法提示原文（须以 ## 空技能调用用法提示 开头）');
+const commFile = 'oin-setup/references/communication.md';
+const commText = (docs.get(commFile) || '').replace(/^\uFEFF/, '');
+if (!commText.startsWith('## 回复偏好')) fail(commFile, '缺少全局回复偏好原文（须以 ## 回复偏好 开头）');
+const globalRuleBytes = Buffer.byteLength(commText, 'utf8') + Buffer.byteLength(usageText, 'utf8');
+if (globalRuleBytes > 24000) fail(commFile, '与 usage.md 合并后超过 Antigravity 24000 字节上限（当前 ' + globalRuleBytes + ' 字节）');
+
+const playbookFiles = [...docs.keys()].filter(f => /^oin-mode\/playbooks\/[^/]+\.md$/.test(f));
+const principleFiles = [...docs.keys()].filter(f => /^oin-mode\/principles\/[^/]+\.md$/.test(f));
+const workflowsFile = 'oin-mode/workflows.md';
+const workflowsText = docs.get(workflowsFile) || '';
+if (!workflowsText) fail(workflowsFile, '缺少工作流程索引');
+else {
+    for (const file of playbookFiles) {
+        const ref = '](playbooks/' + basename(file) + ')';
+        const count = workflowsText.split(ref).length - 1;
+        if (count !== 1) fail(workflowsFile, '工作流程索引应且仅应引用一次 ' + file + '（当前 ' + count + ' 次）');
+    }
+}
+const principlesFile = 'oin-mode/principles.md';
+const principlesText = docs.get(principlesFile) || '';
+if (!principlesText) fail(principlesFile, '缺少工程原则索引');
+else {
+    for (const file of principleFiles) {
+        const ref = '](principles/' + basename(file) + ')';
+        const count = principlesText.split(ref).length - 1;
+        if (count !== 1) fail(principlesFile, '工程原则索引应且仅应引用一次 ' + file + '（当前 ' + count + ' 次）');
+    }
+}
 
 for (const dir of new Set([...files].filter(f => /(^|\/)oin-[^/]+\/(SKILL\.md|agents\/openai\.yaml)$/.test(f))
     .map(f => f.replace(/\/(SKILL\.md|agents\/openai\.yaml)$/, '')))) {
@@ -93,10 +124,49 @@ for (const [file, text] of docs) {
 }
 
 const readme = docs.get('README.md') || '';
-const table = (docs.get('oin-mode/SKILL.md') || '').split(/^## 技能选择表\s*$/m)[1]?.split(/^## /m)[0] || '';
+const modeText = docs.get('oin-mode/SKILL.md') || '';
+const table = modeText.split(/^## 技能选择表\s*$/m)[1]?.split(/^## /m)[0] || '';
 if (!skills.size || !table) fail('oin-mode/SKILL.md','缺少技能或选择表');
+else {
+    const seq = [...table.matchAll(/^(\d+)\. \[/gm)].map(m => +m[1]);
+    if (seq.length && !seq.every((n, i) => n === i + 1))
+        fail('oin-mode/SKILL.md', '技能选择表序号应从 1 起连续编号');
+}
+const rulesSection = modeText.split(/^## 强制执行规则\s*$/m)[1]?.split(/^## /m)[0];
+if (!rulesSection) fail('oin-mode/SKILL.md', '缺少 ## 强制执行规则');
+else {
+    const ruleNums = [...rulesSection.matchAll(/^(\d+)\. \*\*/gm)].map(m => +m[1]);
+    if (!ruleNums.length || !ruleNums.every((n, i) => n === i + 1))
+        fail('oin-mode/SKILL.md', '强制执行规则编号应从 1 起连续编号');
+    else {
+        const parseTier = label => {
+            const line = rulesSection.split(/\r?\n/).find(l => l.includes('**' + label));
+            const m = line && /第\s*([\d、，,\s]+)\s*条/.exec(line);
+            return m ? m[1].split(/[、，,\s]+/).filter(Boolean).map(Number) : null;
+        };
+        const base = parseTier('全档底线'), upgrade = parseTier('按档升级');
+        if (!base || !upgrade) fail('oin-mode/SKILL.md', '强制执行规则缺少全档底线或按档升级条号列表');
+        else {
+            const seen = new Set();
+            for (const n of [...base, ...upgrade]) {
+                if (n < 1 || n > ruleNums.length) fail('oin-mode/SKILL.md', '规则档位引用了不存在的条号 ' + n);
+                if (seen.has(n)) fail('oin-mode/SKILL.md', '规则档位重复引用条号 ' + n);
+                seen.add(n);
+            }
+            for (const n of ruleNums) {
+                if (!seen.has(n)) fail('oin-mode/SKILL.md', '强制执行规则第 ' + n + ' 条未纳入全档底线或按档升级');
+            }
+        }
+    }
+}
 for (const m of readme.matchAll(/(\d+) 个技能/g))
     if (+m[1] !== skills.size) fail('README.md','技能总数应为 '+skills.size);
+for (const m of readme.matchAll(/(\d+) 个专项技能/g))
+    if (+m[1] !== Math.max(0, skills.size - 2)) fail('README.md','专项技能数应为 '+Math.max(0, skills.size - 2));
+for (const m of readme.matchAll(/(\d+) 条核心原则/g))
+    if (+m[1] !== principleFiles.length) fail('README.md','核心原则数应为 '+principleFiles.length);
+for (const m of readme.matchAll(/(\d+) 个场景流程/g))
+    if (+m[1] !== playbookFiles.length) fail('README.md','场景流程数应为 '+playbookFiles.length);
 for (const [name,file] of skills) {
     const label = '[\x60$'+name+'\x60]('+file+')';
     if (readme.split(/\r?\n/).filter(s => s.trim().split('|')[1]?.trim()===label && s.trim().startsWith('|')).length !== 1)

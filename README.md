@@ -1,79 +1,72 @@
-# OIN ·
-
-**让 AI 陪你讨论想法，协助你做出决策，动手实现目标，并用实际结果证明一切。**
+# OIN · 别猜，别越界，拿证据说话
 
 ## 目录
 
-- [安装说明](#安装说明)
+- [支持平台](#支持平台)
+- [安装](#安装)
 - [快速开始](#快速开始)
 - [运行机制](#运行机制)
-- [工程原则](#工程原则)
-- [工作流程](#工作流程)
 - [技能列表](#技能列表)
-- [维护技能](#维护技能)
-- [其他平台](#其他平台)
+- [工程原则与工作流程](#工程原则与工作流程)
+- [维护与验证](#维护与验证)
 - [灵感来源](#灵感来源)
 
-## 安装说明
+## 支持平台
 
-用 Codex 打开仓库根目录，将 OIN 安装到用户级技能目录。保留仓库的相对目录结构，跳过私有配置，覆盖已有文件前先确认。
+OIN 支持 Codex、Claude Code 和 Antigravity（反重力）。
 
-在其他项目中新开会话，输入 `$` 并确认能选到 `oin-mode`。
+| 适配项 | Codex | Claude Code | Antigravity（反重力） |
+|---|---|---|---|
+| 技能目录 | `~/.codex/skills/` | `~/.claude/skills/` | `~/.gemini/config/skills/` |
+| 调用前缀 | `$oin-*` | `/oin-*` | `/oin-*` |
+| 全局规则文件 | `~/.codex/AGENTS.md` | `~/.claude/CLAUDE.md` | `~/.gemini/config/AGENTS.md` |
+| 规则前缀适配 | 保留 `$oin-` | 安装脚本自动转为 `/oin-` | 安装脚本自动转为 `/oin-`（校验 24,000 字节上限） |
+| 子代理工具 | `spawn_agent` / `followup_task` / `list_agent_models` | 视当前环境支持情况 | `invoke_subagent` / `send_message` / `manage_subagents`（固定预设） |
+
+迁移到其他平台时，请在独立副本中适配技能发现、工具调用、权限和脚本环境，保留相对引用并跳过私有配置。安装后分别验证总控和独立技能入口。
+
+## 安装
+
+### 1. 安装技能目录
+
+将本仓库复制到对应平台的技能目录（见[支持平台](#支持平台)）。保留相对目录结构，跳过私有配置，覆盖已有文件前先确认。
+
+安装后在其他项目中新开会话，输入 `$`（Codex）或 `/`（Claude Code / Antigravity），确认能选到 `oin-mode`。
+
+### 2. 可选：安装全局规则
+
+全局规则包含两部分：
+
+- [回复偏好](oin-setup/references/communication.md)（独立区块 `OIN:communication`）：统一回复语言、表达风格、证据要求和修改清单。
+- [空技能调用用法提示](oin-setup/references/usage.md)（独立区块 `OIN:usage`）：仅发送技能名时只展示用法并停止，不切换或中断任务。
+
+安装脚本会自动检测本机已安装的平台，只操作官方全局规则文件内的 OIN 受管区块。更新时保留原有其他内容，并在覆盖已有文件前生成 `.bak` 备份。
+
+以下两种方式二选一：
+
+- **对话执行**：在会话中发送 `$oin-setup 安装全局规则`（Claude Code / Antigravity 使用 `/oin-setup`）。也支持 `检查全局规则`、`更新全局规则` 和 `卸载全局规则`。
+- **Windows 双击**：直接双击根目录的 [install-rules.cmd](install-rules.cmd)，按交互菜单检查、安装、更新或卸载。
 
 ## 快速开始
 
-- **启动总控**　在同一条消息中选择 `$oin-mode` 并写明任务目标。
-- **独立调用**　从[技能列表](#技能列表)选择专项技能并说明需求。单独调用专项技能不会启动总控。
-- **查看用法**　只发送技能调用名即可查看帮助。查看帮助不会暂停或切换任务。
-- **切换与延续**　普通消息延续当前任务。再次调用 `$oin-mode` 并给出目标会开启新任务，即使目标相同。恢复旧任务时直接指明要恢复的任务。
+日常只需使用 `oin-mode`（统筹任务）和 `oin-setup`（管理设置）两个入口，其余 25 个专项技能由总控按需调度。
 
-### 可选设置
+以下命令示例使用 Codex 的 `$` 前缀；在 Claude Code 和 Antigravity 中替换为 `/` 即可。
 
-`$oin-setup` 可管理[全局回复偏好](oin-setup/references/communication.md)、[全局技能用法说明](oin-setup/references/usage.md)和子代理设置。初始化或更新规则会写入本机全局 `AGENTS.md`（独立区块 `OIN:communication` / `OIN:usage`），影响后续会话。如需“仅调用技能名时只展示用法并停止”，请先手动执行 `$oin-setup 初始化用法规则`。子代理的模型和推理强度只影响之后新派发的子代理。
+- **启动总控**：在同一条消息中调用技能并写明目标。  
+  示例：`$oin-mode 排查这个接口偶发超时的问题`
+- **独立调用专项技能**：从[技能列表](#技能列表)直接选择技能。单独调用不会启动总控。  
+  示例：`$oin-review 只读审查这次 DMA 驱动改动`
+- **管理全局规则与子代理**：输入 `$oin-setup`（不带子指令）会列出全部设置指令与规则来源文件，不会修改本机文件。
+- **仅查看某个技能的用法**：**前提**是已完成[安装全局规则](#2-可选安装全局规则)。安装后，只发送技能名即可查看用法并停止。  
+  示例：`$oin-debug`
+- **延续与切换任务**：普通消息会延续当前任务。再次调用 `$oin-mode` 并给出目标会开启新任务，即使目标相同。恢复旧任务时直接指明要恢复的任务。
 
 ## 运行机制
 
-- **技能调度**　27 个技能默认都需显式调用。总控按[技能选择表](oin-mode/SKILL.md#技能选择表)查阅专项指引。只有获得委派授权且环境支持时才使用子代理。
-- **执行深度**　简单定位通常用 Lite，常规开发用 Standard，跨模块契约或高风险操作用 Deep。检查范围扩大不会增加操作权限。
-- **权限与验证**　新任务独立确认范围和权限。允许修改本地文件不代表允许提交、部署或操作设备。交付时区分通过、失败、未执行和无法判定，详见[强制执行规则](oin-mode/SKILL.md#强制执行规则)和[验收与证据](oin-mode/references/evidence.md)。
-
-## 工程原则
-
-[工程原则总览](oin-mode/principles.md)说明各项原则的适用条件。
-
-| 工程原则 | 核心思想 |
-|---|---|
-| [检验共同前提](oin-mode/principles/attack-the-premise.md) | 多种方案在同一处失败时，先验证共同假设 |
-| [添加前先做减法](oin-mode/principles/subtract-before-you-add.md) | 先考虑复用或简化现有实现 |
-| [用数据结构表达业务规则](oin-mode/principles/model-the-domain.md) | 用数据模型和状态机表达合法关系与变化 |
-| [在系统边界处理输入与错误](oin-mode/principles/boundary-discipline.md) | 在输入和模块边界校验数据、处理错误 |
-| [用类型系统约束错误](oin-mode/principles/type-system-discipline.md) | 用类型区分含义、单位和状态，运行时补足必要检查 |
-| [证明结果有效](oin-mode/principles/prove-it-works.md) | 按验收条件验证实际产物和行为 |
-| [修复根因](oin-mode/principles/fix-root-causes.md) | 追溯错误最早出现的位置并从源头修复 |
-| [按可验证单元安排工作](oin-mode/principles/sequence-verifiable-units.md) | 将复杂改动拆成可独立验证的步骤 |
-| [解释测量结果](oin-mode/principles/explain-the-number.md) | 核对工作量、计时范围、瓶颈和测量波动 |
-| [将重复教训固化到工程结构中](oin-mode/principles/encode-lessons-in-structure.md) | 用设计、类型约束或自动检查预防重复错误 |
-
-## 工作流程
-
-总控按任务选择以下 [14 个工作流程](oin-mode/workflows.md)。这些流程是内部指引，不能当作独立技能调用。
-
-| 工作流程 | 适用场景 |
-|---|---|
-| [调查与方案比较](oin-mode/playbooks/investigation.md) | 理解代码、追溯设计原因、分析故障或比较方案 |
-| [重构](oin-mode/playbooks/refactoring.md) | 保持对外行为不变，简化代码结构 |
-| [缺陷修复](oin-mode/playbooks/bug-fix.md) | 修复原本应该正常的行为 |
-| [功能开发](oin-mode/playbooks/feature.md) | 新增功能或有意改变现有行为 |
-| [原型验证](oin-mode/playbooks/prototype.md) | 用一次小实验解决争议 |
-| [单次性能优化](oin-mode/playbooks/perf-issue.md) | 解决一次性能回退或明确的性能瓶颈 |
-| [持续优化](oin-mode/playbooks/hillclimb.md) | 围绕目标持续调优 |
-| [历史证据分析](oin-mode/playbooks/trace-forensics.md) | 仅凭已有日志、波形、性能采样、堆快照或崩溃转储诊断异常 |
-| [现场观测](oin-mode/playbooks/runtime-forensics.md) | 已有证据不足，需要观察运行中的系统来检验故障原因 |
-| [多阶段计划](oin-mode/playbooks/multi-phase-plan.md) | 大改动想分阶段做 |
-| [自主执行](oin-mode/playbooks/autonomous-run.md) | 明确授权总控持续推进一项有结束条件的任务 |
-| [安全暂停](oin-mode/playbooks/pause-safely.md) | 现在需要停手 |
-| [会话恢复](oin-mode/playbooks/session-pickup.md) | 换会话后接着做 |
-| [编写与修改技能](oin-mode/playbooks/authoring-a-skill.md) | 把重复操作整理成技能 |
+- **技能调度**：仓库共 27 个技能，默认均需显式调用。总控按[技能选择表](oin-mode/SKILL.md#技能选择表)查阅专项指引。仅在获得委派授权且环境支持时才使用子代理。
+- **执行深度**：简单定位通常用 Lite，常规开发用 Standard，跨模块契约或高风险操作用 Deep。检查范围扩大不会增加操作权限。
+- **权限与证据**：新任务独立确认范围和权限。允许修改本地文件不代表允许提交、部署或操作设备。交付时区分通过、失败、未执行和无法判定，详见[强制执行规则](oin-mode/SKILL.md#强制执行规则)和[验收与证据](oin-mode/references/evidence.md)。
 
 ## 技能列表
 
@@ -81,85 +74,83 @@
 
 | 技能 | 用途 |
 |---|---|
-| [`$oin-mode`](oin-mode/SKILL.md) | 统筹工程任务，按需选择流程和技能，核对交付结果 |
-| [`$oin-setup`](oin-setup/SKILL.md) | 管理全局规则（回复偏好 + 空技能调用用法提示，自动调用脚本）及子代理增删查改与模型偏好 |
+| [`$oin-mode`](oin-mode/SKILL.md) | OIN 软件与嵌入式工程任务总控 |
+| [`$oin-setup`](oin-setup/SKILL.md) | 管理全局规则（回复偏好 + 空技能调用用法提示，自动调用脚本）及子代理增删查改与模型偏好，主代理直接处理，不委派 |
 
-### 需求分析
-
-| 技能 | 用途 |
-|---|---|
-| [`$oin-user`](requirements/oin-user/SKILL.md) | 探索遗漏、比较方案、讨论并确认需求 |
-| [`$oin-sharpen`](requirements/oin-sharpen/SKILL.md) | 把想法整理成提示词 |
-
-### 软件工程
+### 需求与讨论
 
 | 技能 | 用途 |
 |---|---|
-| [`$oin-architect`](engineering/oin-architect/SKILL.md) | 比较架构方案，设计模块边界、接口契约和状态归属 |
-| [`$oin-figure-it-out`](engineering/oin-figure-it-out/SKILL.md) | 没有现成流程时，自主规划并验证复杂任务 |
-| [`$oin-blast-radius`](engineering/oin-blast-radius/SKILL.md) | 找出改动会影响哪些功能，评估连锁风险和回退方式 |
-| [`$oin-interrogate`](engineering/oin-interrogate/SKILL.md) | 用反例挑战设计，复核疑似缺陷 |
-| [`$oin-tdd`](engineering/oin-tdd/SKILL.md) | 用失败测试复现问题，再验证修复 |
-| [`$oin-benchmark-checklist`](engineering/oin-benchmark-checklist/SKILL.md) | 设计基准测试，判断性能差异是否可信 |
-| [`$oin-create-verification-skill`](engineering/oin-create-verification-skill/SKILL.md) | 为项目创建可复用的验证技能，按真实用户操作检查功能并采集证据 |
+| [`$oin-user`](requirements/oin-user/SKILL.md) | 需求探索、讨论与确认，检验假设并比较替代方案 |
+| [`$oin-sharpen`](requirements/oin-sharpen/SKILL.md) | 提示词改写、已确认任务整理 |
 
-### 学习与教学
+### 通用软件工程
 
 | 技能 | 用途 |
 |---|---|
-| [`$oin-how`](learning/oin-how/SKILL.md) | 探索陌生项目，理解系统架构、模块职责和运行机制 |
-| [`$oin-why`](learning/oin-why/SKILL.md) | 根据历史记录追溯代码演变、设计动机和技术取舍 |
-| [`$oin-teach`](learning/oin-teach/SKILL.md) | 学懂技术概念，用专业术语准确表达 |
-
-### 工程治理
-
-| 技能 | 用途 |
-|---|---|
-| [`$oin-show-me-your-work`](quality/oin-show-me-your-work/SKILL.md) | 记录长任务中的关键决策、理由、验证证据和未决事项，方便复核 |
-| [`$oin-reflect`](quality/oin-reflect/SKILL.md) | 从协作经历中提炼可复用的经验，提出技能改进建议 |
-| [`$oin-correct`](quality/oin-correct/SKILL.md) | 防止同类工程错误再次发生 |
-
-### 技术写作
-
-| 技能 | 用途 |
-|---|---|
-| [`$oin-technical-writing`](writing/oin-technical-writing/SKILL.md) | 编写和审阅技术文档，消除操作说明中的歧义 |
-| [`$oin-unslop`](writing/oin-unslop/SKILL.md) | 中英文文本去 AI 化与润色 |
+| [`$oin-architect`](engineering/oin-architect/SKILL.md) | 架构设计、方案选型、接口契约、类型与状态所有权 |
+| [`$oin-figure-it-out`](engineering/oin-figure-it-out/SKILL.md) | 复杂任务自主解决，设计流程、分步验证并记录决策 |
+| [`$oin-blast-radius`](engineering/oin-blast-radius/SKILL.md) | 变更影响范围、连锁风险与回退路径 |
+| [`$oin-interrogate`](engineering/oin-interrogate/SKILL.md) | 对抗式审查、设计假设检验与独立复核 |
+| [`$oin-tdd`](engineering/oin-tdd/SKILL.md) | 测试驱动、低成本缺陷复现 |
+| [`$oin-benchmark-checklist`](engineering/oin-benchmark-checklist/SKILL.md) | 性能基准测试与测量结果可信度审查 |
+| [`$oin-create-verification-skill`](engineering/oin-create-verification-skill/SKILL.md) | 生成并试跑项目验证技能 |
 
 ### 嵌入式工程
 
 | 技能 | 用途 |
 |---|---|
-| [`$oin-firmware-architect`](embedded/oin-firmware-architect/SKILL.md) | 设计固件分层、启动顺序和资源归属，评估资源预算与故障恢复方案 |
-| [`$oin-debug`](embedded/oin-debug/SKILL.md) | 诊断嵌入式故障，区分可能原因并定位根因 |
-| [`$oin-review`](embedded/oin-review/SKILL.md) | 只读审查固件和驱动 |
-| [`$oin-verification`](embedded/oin-verification/SKILL.md) | 安排构建、仿真和板级验收 |
-| [`$oin-c-cpp`](embedded/oin-c-cpp/SKILL.md) | 检查类型、对象寿命和未定义行为 |
-| [`$oin-hardware`](embedded/oin-hardware/SKILL.md) | 辅助板级移植，对照原理图和芯片资料排查固件配置问题 |
-| [`$oin-rtos`](embedded/oin-rtos/SKILL.md) | 分析中断与任务协作、调度和实时性，排查竞态、死锁与优先级反转 |
-| [`$oin-memory`](embedded/oin-memory/SKILL.md) | 核算内存布局与占用，排查泄漏、碎片、DMA 访问和缓存一致性问题 |
+| [`$oin-firmware-architect`](embedded/oin-firmware-architect/SKILL.md) | 固件分层、启动与资源预算 |
+| [`$oin-debug`](embedded/oin-debug/SKILL.md) | 嵌入式故障诊断与根因定位，先保留现场 |
+| [`$oin-review`](embedded/oin-review/SKILL.md) | 固件或驱动只读审查 |
+| [`$oin-verification`](embedded/oin-verification/SKILL.md) | 固件构建、主机测试、仿真、授权烧录与板级验收 |
+| [`$oin-c-cpp`](embedded/oin-c-cpp/SKILL.md) | 类型、对象寿命、未定义行为与 ABI |
+| [`$oin-hardware`](embedded/oin-hardware/SKILL.md) | 原理图、引脚、时钟与寄存器 |
+| [`$oin-rtos`](embedded/oin-rtos/SKILL.md) | 中断、竞态、阻塞与调度 |
+| [`$oin-memory`](embedded/oin-memory/SKILL.md) | 内存布局、DMA、缓存与借还排空 |
 
-## 维护技能
+### 理解与教学
+
+| 技能 | 用途 |
+|---|---|
+| [`$oin-how`](learning/oin-how/SKILL.md) | 代码理解、现有架构、模块职责与运行调用链 |
+| [`$oin-why`](learning/oin-why/SKILL.md) | 历史变更、设计动机与技术决策追溯 |
+| [`$oin-teach`](learning/oin-teach/SKILL.md) | 知识讲解、术语教学与专业表达 |
+
+### 工程治理
+
+| 技能 | 用途 |
+|---|---|
+| [`$oin-show-me-your-work`](quality/oin-show-me-your-work/SKILL.md) | 长任务决策、证据与交接 |
+| [`$oin-reflect`](quality/oin-reflect/SKILL.md) | 对话复盘、经验提炼与技能改进建议 |
+| [`$oin-correct`](quality/oin-correct/SKILL.md) | 已证实的重复工程错误治理与防复发 |
+
+### 文档与表达
+
+| 技能 | 用途 |
+|---|---|
+| [`$oin-technical-writing`](writing/oin-technical-writing/SKILL.md) | 技术文档、PR 描述与提交消息的编写和审阅 |
+| [`$oin-unslop`](writing/oin-unslop/SKILL.md) | 文本去 AI 化与润色 |
+
+## 工程原则与工作流程
+
+这两部分是总控的内部指引，不能当作独立技能调用，完整目录见对应总览页：
+
+- **[工程原则总览](oin-mode/principles.md)**：10 条核心原则（如检验前提、先做减法、边界处理、修复根因、证明结果有效）。
+- **[工作流程总览](oin-mode/workflows.md)**：14 个场景流程（如调查比较、重构、缺陷修复、功能开发、性能优化、现场观测、多阶段计划、安全暂停与会话恢复）。
+
+## 维护与验证
 
 在仓库根目录使用 Node.js 18 或更高版本，无需安装 npm 包。
 
 | 命令 | 用途 |
 |---|---|
-| `node scripts/lint-skills.mjs` | 只读检查技能注册、调用策略、索引、全局用法规则和引用 |
+| `node scripts/lint-skills.mjs` | 只读检查技能注册、调用策略、索引、空技能调用用法提示和内部链接 |
+| `node scripts/sync-skill-tables.mjs` | 以 `oin-mode/SKILL.md` 技能选择表为唯一来源，同步本页技能列表（加 `--check` 只读校验） |
 | `node tests/regression.mjs` | 在隔离环境中运行脚本回归测试 |
+| `node oin-setup/scripts/install-rules.mjs --check` | 只读检查各平台全局规则文件的安装状态与目标路径 |
 
-技能用法说明统一维护在[全局技能用法说明](oin-setup/references/usage.md)中，各 `SKILL.md` 不再保留内联 `**仅查看用法**` 行。回归测试需要 PowerShell 7.2+ 和 Bash。Windows 可通过 `OIN_BASH` 指定 Bash 路径。修改调用条件后，另按[宿主验证清单](tests/host-verification.md)检查实际调用行为。
-
-## 其他平台
-
-OIN 默认按 Codex 配置，并已兼容 Antigravity（反重力）。迁移到其他平台时请在独立副本中适配技能发现、工具调用、权限和脚本环境，保留相对引用并跳过私有配置。安装后分别验证总控和独立技能入口。
-
-| 适配项 | Codex | Antigravity（反重力） |
-|---|---|---|
-| 技能目录 | `~/.codex/skills/` | `~/.gemini/config/skills/` |
-| 调用方式 | `$oin-*` | `/oin-*` |
-| 全局规则 | `~/.codex/AGENTS.md` | `~/.gemini/config/AGENTS.md`（由 `install-rules.mjs` / `install-rules.cmd` 统一管理，亦支持 `~/.claude/CLAUDE.md`） |
-| 子代理工具 | `spawn_agent` / `followup_task` / `list_agent_models` | `invoke_subagent` / `send_message` / `manage_subagents`（固定模型预设） |
+空技能调用用法提示统一维护在 [usage.md](oin-setup/references/usage.md) 中，各 `SKILL.md` 不再保留内联 `**仅查看用法**` 行。回归测试中的 Bash 用例可通过 `OIN_BASH` 指定路径；未安装 PowerShell 7.2+（`pwsh`）时，相关用例会自动跳过并打印 `SKIP`。修改调用条件后，另按[宿主验证清单](tests/host-verification.md)核对实际调用行为。
 
 ## 灵感来源
 
