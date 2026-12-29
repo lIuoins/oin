@@ -69,7 +69,7 @@ function explicitPolicy(raw) {
 scan('');
 const usageFile = 'oin-setup/references/usage.md';
 const usageText = (docs.get(usageFile) || '').replace(/^\uFEFF/, '');
-if (!usageText.startsWith('## 技能用法说明')) fail(usageFile, '缺少全局技能用法规则原文（须以 ## 技能用法说明 开头）');
+if (!usageText.startsWith('## 空技能调用用法提示')) fail(usageFile, '缺少全局空技能调用用法提示原文（须以 ## 空技能调用用法提示 开头）');
 
 for (const dir of new Set([...files].filter(f => /(^|\/)oin-[^/]+\/(SKILL\.md|agents\/openai\.yaml)$/.test(f))
     .map(f => f.replace(/\/(SKILL\.md|agents\/openai\.yaml)$/, '')))) {

@@ -1,4 +1,4 @@
-#requires -Version 7.2
+﻿#requires -Version 7.2
 [CmdletBinding()]
 param(
     [switch]$Apply,
@@ -15,7 +15,7 @@ if (![IO.Directory]::Exists($root)) { throw 'Codex home missing or inaccessible.
 $target = Join-Path $root 'AGENTS.md'
 $override = Join-Path $root 'AGENTS.override.md'
 $config = if ($Rule -eq 'usage') {
-    @{File='../references/usage.md'; Marker='OIN:usage'; Heading='## 技能用法说明'; Prefix='.oin-usage-'}
+    @{File='../references/usage.md'; Marker='OIN:usage'; Heading='## 空技能调用用法提示'; Prefix='.oin-usage-'}
 } else {
     @{File='../references/communication.md'; Marker='OIN:communication'; Heading='## 回复偏好'; Prefix='.oin-communication-'}
 }

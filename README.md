@@ -158,7 +158,7 @@ OIN 默认按 Codex 配置，并已兼容 Antigravity（反重力）。迁移到
 |---|---|---|
 | 技能目录 | `~/.codex/skills/` | `~/.gemini/config/skills/` |
 | 调用方式 | `$oin-*` | `/oin-*` |
-| 全局规则 | `~/.codex/AGENTS.md`（由 `communication.ps1` 管理） | `~/.gemini/config/rules/` 或工作区 `AGENTS.md`（手动维护） |
+| 全局规则 | `~/.codex/AGENTS.md` | `~/.gemini/config/AGENTS.md`（由 `install-rules.mjs` / `install-rules.cmd` 统一管理，亦支持 `~/.claude/CLAUDE.md`） |
 | 子代理工具 | `spawn_agent` / `followup_task` / `list_agent_models` | `invoke_subagent` / `send_message` / `manage_subagents`（固定模型预设） |
 
 ## 灵感来源

@@ -32,6 +32,60 @@ function checkIf(cond,name,reason,fn) {
     if (!cond) { console.log('SKIP '+name+' ('+reason+')'); return; }
     check(name,fn);
 }
+check('install-rules.mjs',dir => {
+    const script = join(root,'oin-setup/scripts/install-rules.mjs');
+    const codexHome = join(dir,'.codex');
+    const claudeHome = join(dir,'.claude');
+    const agyHome = join(dir,'.gemini/config');
+    mkdirSync(codexHome,{recursive:true});
+    mkdirSync(claudeHome,{recursive:true});
+    mkdirSync(agyHome,{recursive:true});
+    const env = {...process.env,CODEX_HOME:codexHome,CLAUDE_CONFIG_DIR:claudeHome,USERPROFILE:dir,HOME:dir};
+    const call = (args) => {
+        const r = spawnSync(process.execPath,[script,...args,'--json'],{cwd:dir,env,encoding:'utf8',timeout:30000});
+        if (r.error) throw r.error;
+        return {status:r.status,data:JSON.parse(r.stdout)};
+    };
+    // 1. 只读检查
+    const chk = call(['--check']);
+    assert.equal(chk.status,0);
+    assert.equal(chk.data.find(x=>x.id==='codex').rules.communication,'create');
+    assert.equal(chk.data.find(x=>x.id==='claude').rules.usage,'append');
+    assert.equal(chk.data.find(x=>x.id==='antigravity').path,join(agyHome,'AGENTS.md'));
+    assert(!existsSync(join(codexHome,'AGENTS.md')));
+    // 2. 保留用户原有文本并安装
+    const userNote = '用户自定义规则\r\n';
+    writeFileSync(join(claudeHome,'CLAUDE.md'),userNote);
+    const app = call(['--apply']);
+    assert.equal(app.status,0);
+    const codexText = read(join(codexHome,'AGENTS.md'));
+    const claudeText = read(join(claudeHome,'CLAUDE.md'));
+    const agyText = read(join(agyHome,'AGENTS.md'));
+    assert(codexText.includes('$oin-mode'));
+    assert(claudeText.startsWith(userNote));
+    assert(claudeText.includes('/oin-mode') && !claudeText.includes('$oin-mode'));
+    assert(agyText.includes('/oin-mode') && !agyText.includes('$oin-mode'));
+    assert(existsSync(join(claudeHome,'CLAUDE.md.bak')));
+    // 3. 再次检查应为 current
+    const again = call(['--check']);
+    assert.equal(again.data.find(x=>x.id==='codex').rules.communication,'current');
+    assert.equal(again.data.find(x=>x.id==='claude').rules.usage,'current');
+    // 4. 卸载仅移除受管区块，保留用户文本
+    const uni = call(['--uninstall','--target','claude']);
+    assert.equal(uni.status,0);
+    assert.equal(read(join(claudeHome,'CLAUDE.md')),userNote);
+    // 5. 手动篡改受管区应拒绝覆盖
+    writeFileSync(join(codexHome,'AGENTS.md'),codexText.replace('## 回复偏好','## 被修改'));
+    const bad = call(['--apply','--target','codex']);
+    assert.equal(bad.status,1);
+    assert.match(bad.data[0].error,/手动修改/);
+    // 6. Codex AGENTS.override.md 生效时应跳过
+    writeFileSync(join(codexHome,'AGENTS.override.md'),'override');
+    const ov = call(['--check','--target','codex']);
+    assert.equal(ov.status,1);
+    assert.match(ov.data[0].error,/AGENTS\.override\.md/);
+});
+
 checkIf(hasPwsh,'communication.ps1','未安装 pwsh',dir => {
     const script = join(root,'oin-setup/scripts/communication.ps1');
     const target = join(dir,'AGENTS.md');
@@ -83,7 +137,7 @@ checkIf(hasPwsh,'communication.ps1','未安装 pwsh',dir => {
     assert.equal(call('-Rule usage -Apply -ExpectedState '+usagePreview.State).Applied,true);
     const withUsage = read(target);
     assert(withUsage.includes('OIN:communication'));
-    assert(withUsage.includes('## 技能用法说明'));
+    assert(withUsage.includes('## 空技能调用用法提示'));
     assert.equal(call('-Rule usage').Action,'current');
     assert.equal(call('').Action,'current');
     assert(withUsage.startsWith(commBeforeUsage));
@@ -148,7 +202,7 @@ check('lint',dir => {
     const delegation = join(dir,'oin-mode/references/delegation.md');
     const usage = join(dir,'oin-setup/references/usage.md');
     const base = '---\nname: oin-mode\ndescription: 示例\n---\n\n## 技能选择表\n\n保留正文\n';
-    writeFileSync(usage,'## 技能用法说明\n\n规则正文\n');
+    writeFileSync(usage,'## 空技能调用用法提示\n\n规则正文\n');
     writeFileSync(delegation,'## 角色表\n\n| 角色标识 | 显示名 | 约定文件 | 职责边界 |\n|---|---|---|---|\n');
     writeFileSync(file,base.replace('## 技能选择表','**仅查看用法** old\n\n## 技能选择表'));
     writeFileSync(join(dir,'README.md'),'| [\x60$oin-mode\x60](oin-mode/SKILL.md) | 示例 |\n');
@@ -161,8 +215,8 @@ check('lint',dir => {
     writeFileSync(policy,'policy:\n    allow_implicit_invocation: false # explicit\ninterface:\n    display_name: "OIN"\n');
     lint(0);
     writeFileSync(usage,'错误的开头\n');
-    assert.match(lint(1),/缺少全局技能用法规则原文/);
-    writeFileSync(usage,'## 技能用法说明\n\n规则正文\n');
+    assert.match(lint(1),/缺少全局空技能调用用法提示原文/);
+    writeFileSync(usage,'## 空技能调用用法提示\n\n规则正文\n');
     writeFileSync(policy,'policy:\n  allow_implicit_invocation: "false"\n');
     assert.match(lint(1),/显式调用/);
     writeFileSync(policy,read(join(root,'oin-mode/agents/openai.yaml')));
