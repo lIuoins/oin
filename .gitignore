@@ -1,0 +1,12 @@
+# 本地私有子代理配置（仅影响本机后续新派发）
+oin-setup/*.local.json
+
+# 长任务决策日志（按需在任务目录生成）
+decisions.tsv
+
+# 操作系统与临时文件
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.swp
