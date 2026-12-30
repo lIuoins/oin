@@ -8,6 +8,12 @@ if [ "$#" -ne 6 ]; then
 	exit 1
 fi
 
+case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+        MSYS2_ARG_CONV_EXCL='*' exec pwsh -NoProfile -File "$(cygpath -w "$(dirname "$0")/log.ps1")" "$(cygpath -w "$1")" "${@:2}"
+        ;;
+esac
+
 logfile="$1"
 shift
 

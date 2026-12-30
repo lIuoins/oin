@@ -67,6 +67,13 @@ function explicitPolicy(raw) {
 }
 
 scan('');
+for (const file of files) {
+    if (!file.endsWith('.ps1')) continue;
+    const raw = readFileSync(join(root, file));
+    if (raw.length < 3 || raw[0] !== 0xEF || raw[1] !== 0xBB || raw[2] !== 0xBF) {
+        fail(file, 'PowerShell 脚本应包含 UTF-8 BOM（兼容 Windows PowerShell 5.1）');
+    }
+}
 for (const [file, text] of docs) {
     if (text.startsWith('\uFEFF')) fail(file, '不应包含 UTF-8 BOM');
 }
@@ -193,7 +200,7 @@ for (const [file,text] of docs) {
             fence = undefined;
             continue;
         }
-        if (fence && !['bash','powershell'].includes(lang)) continue;
+        if (fence && !['bash','sh','powershell'].includes(lang)) continue;
         for (const [,name] of line.matchAll(/\$(oin-[a-z0-9-]+)/g))
             if (!skills.has(name)) fail(at,'未知调用名 '+name);
         const paths = fence ? line.matchAll(/(?:^|\s)(?:\.\/)?(scripts\/[\w.-]+)/g)
@@ -203,7 +210,18 @@ for (const [file,text] of docs) {
             let path, anchor;
             try { [path,anchor] = decodeURIComponent(url).split('#'); }
             catch { fail(at,'无效链接 '+url); continue; }
-            const target = path ? relative(root,resolve(root,dirname(file),path)).replaceAll('\\','/') : file;
+            let target = path ? relative(root,resolve(root,dirname(file),path)).replaceAll('\\','/') : file;
+            if (fence && path && !files.has(target)) {
+                let d = dirname(file);
+                while (d && d !== '.') {
+                    if (files.has(d + '/SKILL.md')) {
+                        const skillTarget = relative(root, resolve(root, d, path)).replaceAll('\\','/');
+                        if (files.has(skillTarget)) target = skillTarget;
+                        break;
+                    }
+                    d = dirname(d);
+                }
+            }
             if (!files.has(target)) fail(at,'文件不存在 '+url);
             else if (anchor && ![...(docs.get(target)||'').matchAll(/^#{1,6} +(.+)$/gm)].some(m => slug(m[1]) === anchor))
                 fail(at,'标题不存在 '+url);

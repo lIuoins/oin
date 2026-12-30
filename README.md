@@ -61,10 +61,7 @@ OIN 支持 Codex、Claude Code 和 Antigravity（反重力）。
 
 安装脚本会自动检测本机已安装的平台，只操作官方全局规则文件内的 OIN 受管区块。更新时保留原有其他内容。
 
-以下两种方式二选一：
-
-- **对话执行**：在会话中发送 `$oin-setup 安装全局规则`（Claude Code / Antigravity 使用 `/oin-setup`）。也支持 `检查全局规则`、`更新全局规则` 和 `卸载全局规则`。
-- **Windows 双击**：直接双击根目录的 [install-rules.cmd](install-rules.cmd)，按交互菜单检查、安装、更新或卸载。
+在会话中发送 `$oin-setup 安装全局规则`（Claude Code / Antigravity 使用 `/oin-setup`）。也支持 `检查全局规则`、`更新全局规则` 和 `卸载全局规则`。
 
 ## 快速开始
 
@@ -166,10 +163,28 @@ OIN 支持 Codex、Claude Code 和 Antigravity（反重力）。
 |---|---|
 | `node scripts/lint-skills.mjs` | 只读检查技能注册、调用策略、索引、空技能调用用法提示和内部链接 |
 | `node scripts/sync-skill-tables.mjs` | 以 `oin-mode/SKILL.md` 技能选择表为唯一来源，同步本页技能列表（加 `--check` 只读校验） |
-| `node tests/regression.mjs` | 在隔离环境中运行脚本回归测试 |
 | `node oin-setup/scripts/install-rules.mjs --check` | 只读检查各平台全局规则文件的安装状态与目标路径 |
 
-空技能调用用法提示统一维护在 [usage.md](oin-setup/references/usage.md) 中，各 `SKILL.md` 不再保留内联 `**仅查看用法**` 行。回归测试中的 Bash 用例可通过 `OIN_BASH` 指定路径；未安装 PowerShell 7.2+（`pwsh`）时，相关用例会自动跳过并打印 `SKIP`。修改调用条件后，另按[宿主验证清单](tests/host-verification.md)核对实际调用行为。
+空技能调用用法提示统一维护在 [usage.md](oin-setup/references/usage.md)。Windows 的 Git Bash 日志转交同目录的 `log.ps1`，需 PowerShell 7.2+。
+
+### PowerShell 辅助脚本
+
+Windows 下项目文件内容由 PowerShell 写入，第三方程序的写入由其自身控制。以下工具按需选用，缺少工具时按原技能手工核查，不改变授权、验收和停止条件。相对输入路径以工作目录为准。
+
+| 脚本 | 输入和边界 |
+|---|---|
+| [项目状态](oin-mode/scripts/project-status.ps1) | `-Files a,b -Tools node,git` 返回文件摘要、程序路径及文件版本、当前目录 Git 状态。空值表示未获取。 |
+| [交接](oin-mode/scripts/task-state.ps1) | `Save 文件 任务标识 -Record $json` 仅新建。JSON 的键对应[交接表](oin-mode/playbooks/pause-safely.md#交接记录)六个项目，值为非空文字。用 `Check` 核对目录、任务和字段，`Resume` 仅读取，不恢复授权或执行旧命令。 |
+| [日志核查](quality/oin-show-me-your-work/scripts/log.ps1) | `-Check 日志 -First 2 -Last 8` 包含两端行。指定 `-EvidenceRoot` 后额外检查以 `./` 开头的简单相对文件路径，其他引用及证据内容仍需人工核实。 |
+| [影响范围](engineering/oin-blast-radius/SKILL.md) | 用 Git 分别核对当前目录已暂存、未暂存的差异及符号引用，未跟踪文件和隐式依赖须另查。 |
+| [新建专项](scripts/new-skill.ps1) | `-Name oin-example -Category engineering -Description '用途说明'` 创建骨架、更新选择表与 README。需自行编写正文，运行检查，复核差异。 |
+| [验证技能草稿](engineering/oin-create-verification-skill/scripts/new-verification-skill.ps1) | `-ProjectRoot 项目目录 -App notes -Description '笔记应用验证' -Features 搜索,新增,删除` 默认预览，`-Apply` 创建，`-Json` 输出清单。补齐实测内容后用 `-ProjectRoot 项目目录 -App notes -Validate` 校验索引。 |
+| [构建信息](embedded/oin-verification/scripts/collect-build-info.ps1) | `-Artifact app.elf,app.bin -Config board.h -Board A -Compiler gcc -Sdk v1 -Flags '-Os'`。仅摘要、大小与修改时间来自文件，声明参数需核实。 |
+| [区域占用](embedded/oin-memory/scripts/analyze-map.ps1) | `-Path app.map -Baseline old.map`，基线可省。支持 GNU ld 常见十六进制输出段，按 VMA 求和，列显式 LMA。未匹配段的 region 为空，差值仅比较同名同址同容量区域。核对遗漏、非分配段、加载镜像和保留空间后再判断余量。 |
+| [资源预算](embedded/oin-firmware-architect/scripts/calculate-budget.ps1) | `-Csv budget.csv`，表头 `periodUs,runtimeUs,blockBytes,alignment,count,payloadBytes,overheadBytes,framesPerSec`。同一工况下汇总周期负载百分比、对齐池字节和链路 bit/s。周期、对齐须为正。 |
+| [RTOS 统计](embedded/oin-rtos/scripts/analyze-rtos.ps1) | `-Csv events.csv`，表头 `task,arrival,enqueue,dequeue,start,finish,deadline,stackFree,queueDepth`。每行一个完成事件。前五个时点统一整数时基，deadline 为从到达到完成的允许时长。按任务统计最大耗时、延迟极差、超期数和资源极值，执行跨度含抢占。 |
+
+验证由 AI 使用宿主工具逐项执行，按[验收与证据](oin-mode/references/evidence.md#结构化核对)核实原始结果。已有结构化计划与记录时，用 `check-evidence.mjs` 核对一致性。
 
 ## 灵感来源
 

@@ -1,5 +1,5 @@
 // Node 18+。以 oin-mode/SKILL.md 技能选择表为唯一来源，同步 README.md 技能列表。
-import { readFileSync, writeFileSync } from 'node:fs';
+import { snapshot, writeAtomic } from '../oin-setup/scripts/lib/atomic-write.mjs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,8 +13,9 @@ const checkOnly = args[0] === '--check';
 
 const modeFile = join(root, 'oin-mode/SKILL.md');
 const readmeFile = join(root, 'README.md');
-const modeText = readFileSync(modeFile, 'utf8');
-const readmeText = readFileSync(readmeFile, 'utf8');
+const modeText = snapshot(modeFile);
+const readmeText = snapshot(readmeFile);
+if (modeText===null || readmeText===null) throw Error('缺少总控或 README');
 
 const headerMatch = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(modeText);
 const modeDescLine = headerMatch?.[1].split(/\r?\n/).find(l => l.startsWith('description:'));
@@ -91,5 +92,5 @@ if (checkOnly) {
 }
 
 const updated = readmeText.slice(0, startMarker.index) + generatedBlock + readmeText.slice(endIndex);
-writeFileSync(readmeFile, updated, 'utf8');
+writeAtomic(readmeFile, updated, readmeText);
 console.log('已同步 README.md 技能列表（来源：oin-mode/SKILL.md）');

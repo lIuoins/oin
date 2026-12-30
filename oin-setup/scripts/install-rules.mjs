@@ -1,18 +1,16 @@
 #!/usr/bin/env node
 // Node 18+。统一管理 Codex / Claude Code / Antigravity 的全局 OIN 规则受管区块。
-import { createHash, randomUUID } from 'node:crypto';
-import {
-    existsSync, lstatSync, readFileSync,
-    renameSync, unlinkSync, writeFileSync
-} from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { assertRegularPath, writeAtomic } from './lib/atomic-write.mjs';
 import { homedir } from 'node:os';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
-const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+const utf8Decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 const RULES = {
     communication: {
@@ -69,26 +67,6 @@ function buildAgents() {
 
 function sha256Hex(value) {
     return createHash('sha256').update(value, 'utf8').digest('hex').toUpperCase();
-}
-
-function assertRegularPath(filePath) {
-    if (!isAbsolute(filePath)) throw new Error(`路径必须为绝对路径: ${filePath}`);
-    const full = resolve(filePath);
-    if (existsSync(full)) {
-        const st = lstatSync(full);
-        if (st.isSymbolicLink()) throw new Error(`拒绝操作符号链接: ${full}`);
-        if (!st.isFile()) throw new Error(`目标不是普通文件: ${full}`);
-    }
-    let cur = dirname(full);
-    while (true) {
-        if (existsSync(cur)) {
-            const st = lstatSync(cur);
-            if (st.isSymbolicLink()) throw new Error(`拒绝操作含符号链接的目录: ${cur}`);
-        }
-        const parent = dirname(cur);
-        if (parent === cur) break;
-        cur = parent;
-    }
 }
 
 function readUtf8Strict(filePath) {
@@ -195,21 +173,6 @@ function removeRuleFromText(raw, rule) {
     return { action: 'remove', next: bom + (merged ? merged.replace(/\n*$/, '\n') : '') };
 }
 
-function writeAtomic(target, content) {
-    const dir = dirname(target);
-    const tmp = join(dir, `.oin-rules-${randomUUID()}.tmp`);
-    try {
-        writeFileSync(tmp, content, 'utf8');
-        if (readUtf8Strict(tmp) !== content) throw new Error(`临时文件回读不一致: ${tmp}`);
-        renameSync(tmp, target);
-        if (readUtf8Strict(target) !== content) throw new Error(`写入后回读不一致: ${target}`);
-    } finally {
-        if (existsSync(tmp)) {
-            try { unlinkSync(tmp); } catch { /* 清理临时文件失败不影响主结果 */ }
-        }
-    }
-}
-
 function processAgent(agent, ruleKeys, mode) {
     const report = {
         id: agent.id,
@@ -254,7 +217,7 @@ function processAgent(agent, ruleKeys, mode) {
         }
 
         if ((mode === 'apply' || mode === 'uninstall') && changed) {
-            writeAtomic(agent.target, working);
+            writeAtomic(agent.target, working, existed ? raw : null);
             report.applied = true;
         }
     } catch (err) {
