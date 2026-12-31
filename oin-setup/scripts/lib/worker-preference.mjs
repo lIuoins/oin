@@ -20,7 +20,7 @@ export function planPreference(old,op,o,readModels) {
         requireThat(o.model || o.effort,'请指定模型或强度');
         if (o.model) next.model=o.model;
         if (o.effort) next.reasoning_effort=o.effort;
-    } else {
+    } else if (op==='reset') {
         requireThat(!o.field || ['model','reasoning_effort'].includes(o.field),'无效重置字段');
         for (const key of Object.keys(next)) if (!o.field || key===o.field) delete next[key];
     }

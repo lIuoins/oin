@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { snapshot, assertRegularPath, writeAtomic, digest } from './lib/atomic-write.mjs';
 import { planPreference } from './lib/worker-preference.mjs';
+import { codexRole } from './lib/codex-role.mjs';
 import { preference } from './lib/strict-json.mjs';
 
 const setup=resolve(dirname(fileURLToPath(import.meta.url)),'..');
@@ -15,16 +16,16 @@ const contract=id=>join(workers,id+'.md');
 const config=id=>join(setup,id+'.local.json');
 const valid=id=>/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id) && !/^(con|prn|aux|nul|com\d|lpt\d)$/.test(id);
 const [op,...args]=process.argv.slice(2);
-const flags=new Set(['json','check','apply']);
+const flags=new Set(['json','check','apply','codex']);
 function requireThat(ok,msg) { if (!ok) throw Error(msg); }
 
 function options() {
-    const fields={list:['id'],check:[],add:['id','name','scope','trigger','skills'],remove:['id'],
+    const fields={list:['id'],check:[],sync:['id','models','inherited'],add:['id','name','scope','trigger','skills'],remove:['id'],
         set:['id','model','effort','models','inherited'],reset:['id','field','models','inherited']};
-    requireThat(Object.hasOwn(fields,op),'用法: manage-workers.mjs list|check|add|remove|set|reset [--id ID] [--json]');
+    requireThat(Object.hasOwn(fields,op),'用法: manage-workers.mjs list|check|add|remove|set|reset|sync [--id ID] [--json]');
     const out=Object.create(null);
     const write=!['list','check'].includes(op);
-    const allowed=new Set([...fields[op],'json','check',...(write?['apply','expect']:[])]);
+    const allowed=new Set([...fields[op],'codex','json','check',...(write?['apply','expect']:[])]);
     for (let i=0;i<args.length;i++) {
         const key=args[i].slice(2);
         requireThat(args[i].startsWith('--') && allowed.has(key) && !(key in out),'参数无效或重复 '+args[i]);
@@ -33,6 +34,7 @@ function options() {
         out[key]=value;
     }
     requireThat(!(out.check && out.apply),'--check 与 --apply 冲突');
+    if (op==='sync') requireThat(out.codex,'sync 需要 --codex');
     if (write || out.id) requireThat(out.id && valid(out.id),'角色标识无效');
     if (out.apply) requireThat(out.expect,'请先预览，再传 --expect 预览的 state');
     return out;
@@ -69,7 +71,7 @@ function table(raw) {
     return {lines,nl,rows,end};
 }
 
-function inventory(rows,id) {
+function inventory(rows,id,codex) {
     const issues=[],roles=[];
     if (id) requireThat(rows.has(id),'角色未登记');
     for (const role of rows.values()) {
@@ -80,6 +82,14 @@ function inventory(rows,id) {
         if (!id) {
             try { requireThat(snapshot(contract(role.id))?.trim(),'空约定'); }
             catch { issues.push(role.id+' 约定缺失或不可读'); }
+        }
+        if (codex && entry.preference) {
+            try {
+                const file=contract(role.id);
+                const {path,status}=codexRole(role.id,role.name,file,snapshot(file),entry.preference);
+                entry.native={path,status};
+                if (status!=='current') issues.push(role.id+' 原生角色 '+status);
+            } catch (e) { entry.native={status:'conflict'}; issues.push(role.id+' '+e.message); }
         }
         roles.push(entry);
     }
@@ -122,10 +132,12 @@ function commit(changes,guards) {
     const lock=join(setup,'.workers-lock');
     mkdirSync(lock);
     const done=[];
-    let madeDir=false;
+    const createdDirs=[];
     try {
         for (const [path,old] of guards) requireThat(snapshot(path)===old,'并发冲突 '+path);
-        if (op==='add' && !existsSync(workers)) { mkdirSync(workers); madeDir=true; }
+        for (const dir of new Set(changes.map(c=>dirname(c.path)))) {
+            if (!existsSync(dir)) { mkdirSync(dir); createdDirs.push(dir); }
+        }
         for (const change of changes) {
             writeAtomic(change.path,change.after,change.before);
             done.push(change);
@@ -135,7 +147,7 @@ function commit(changes,guards) {
         for (const c of done.reverse()) {
             try { writeAtomic(c.path,c.before,c.after); } catch { failures.push(c.path); }
         }
-        if (madeDir) { try { rmdirSync(workers); } catch { failures.push(workers); } }
+        for (const dir of createdDirs.reverse()) { try { rmdirSync(dir); } catch { failures.push(dir); } }
         for (const c of changes) {
             try { if (snapshot(c.path)!==c.before) failures.push(c.path); } catch { failures.push(c.path); }
         }
@@ -147,14 +159,14 @@ function main() {
     const o=options(), id=o.id;
     const raw=snapshot(registry);
     const {lines,nl,rows,end}=table(raw);
-    if (op==='list' || op==='check') return inventory(rows,id);
+    if (op==='list' || op==='check') return inventory(rows,id,o.codex);
     requireThat(op==='add'?!rows.has(id):rows.has(id),op==='add'?'角色已登记':'角色未登记，请先新增');
     const file=contract(id), local=config(id);
     const doc=snapshot(file), old=snapshot(local);
     const guards=[[registry,raw],[file,doc],[local,old]];
     const changes=[];
     const plan=(path,before,after)=>{ if (before!==after) changes.push({path,before,after}); };
-    let row,preview;
+    let row,preview,removedPreference;
     if (op==='add') {
         requireThat(doc===null && old===null,'存在未登记文件，禁止覆盖');
         preview=buildRole(o);
@@ -163,7 +175,7 @@ function main() {
         plan(file,null,preview);
         plan(registry,raw,lines.join(nl));
     } else if (op==='remove') {
-        preference(old);
+        removedPreference=preference(old);
         [row]=lines.splice(rows.get(id).index,1);
         plan(registry,raw,lines.join(nl));
         plan(file,doc,null);
@@ -174,12 +186,20 @@ function main() {
         preview=next;
         if (changed) plan(local,old,JSON.stringify(next,null,2)+'\n');
     }
+    let native;
+    if (o.codex) {
+        const role=codexRole(id,o.name??rows.get(id)?.name,file,op==='add'?preview:doc,
+            op==='add'?{}:removedPreference??preview,op==='remove');
+        guards.push([role.path,role.before]);
+        plan(role.path,role.before,role.after);
+        native={path:role.path,status:role.status};
+    }
     const state=digest(JSON.stringify([op,id,guards,changes]));
     if (o.apply) {
         requireThat(o.expect===state,'预览已过期，请重新核对');
         if (changes.length) commit(changes,guards);
     }
-    const report={op,id,state,row,preview,applied:Boolean(o.apply && changes.length),
+    const report={op,id,state,row,preview,nativeBefore:native,applied:Boolean(o.apply && changes.length),
         changes:changes.map(c=>({path:c.path,action:c.after===null?'删除':c.before===null?'创建':'更新'}))};
     if (report.applied && ['add','remove'].includes(op)) {
         const lint=resolve(setup,'../scripts/lint-skills.mjs');
