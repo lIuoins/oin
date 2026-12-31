@@ -65,7 +65,6 @@ for (const group of groups) {
     }
     generatedLines.push('');
 }
-const generatedBlock = generatedLines.join('\n').trimEnd() + '\n\n';
 
 const startMarker = /^## 技能列表\s*$/m.exec(readmeText);
 if (!startMarker) {
@@ -73,13 +72,15 @@ if (!startMarker) {
     process.exit(2);
 }
 const afterStart = readmeText.slice(startMarker.index);
-const nextHeadingOffset = afterStart.search(/\r?\n## /);
+const nextHeadingOffset = afterStart.search(/\n## /);
 if (nextHeadingOffset === -1) {
     console.error('README.md: ## 技能列表 之后缺少下一章节');
     process.exit(2);
 }
 const endIndex = startMarker.index + nextHeadingOffset + 1;
 const currentBlock = readmeText.slice(startMarker.index, endIndex);
+const newline = currentBlock.includes('\r\n') ? '\r\n' : '\n';
+const generatedBlock = generatedLines.join(newline).trimEnd() + newline + newline;
 
 if (currentBlock === generatedBlock) {
     console.log('技能表已同步');

@@ -23,7 +23,7 @@ if ($args[0] -eq '-Check') {
     $prev=[datetimeoffset]::MinValue
     for ($n=$First;$n -le $end;$n++) {
         $cells=$lines[$n-1].Split("`t")
-        if ($cells.Count -ne 6 -or $cells -match '^\s*$|^\s*[=+@-]') { throw "第 $n 行缺字段或存在公式前缀" }
+        if ($cells.Count -ne 6 -or @($cells -match '^\s*$|^\s*[=+@-]').Count) { throw "第 $n 行缺字段或存在公式前缀" }
         $ts=[datetimeoffset]::ParseExact($cells[0],"yyyy-MM-dd'T'HH:mm:ssK",[cultureinfo]::InvariantCulture)
         if ($ts -lt $prev) { Write-Warning "第 $n 行时间倒序" }
         $prev=$ts
@@ -47,14 +47,15 @@ function Assert-OinWritePath([string]$Target) {
         }
     }
 }
-Assert-OinWritePath $path
-[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
 $cells = foreach ($cell in $args[1..5]) {
     $value = [string]$cell -replace '[\t\r\n]', ' '
+    if ([string]::IsNullOrWhiteSpace($value)) { throw '日志字段不能为空或全为空白' }
     if ($value -match '^\s*[=+@-]') { $value = "'" + $value }
     $value
 }
 $ts = [DateTime]::UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [Globalization.CultureInfo]::InvariantCulture)
+Assert-OinWritePath $path
+[void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($path))
 Assert-OinWritePath $path
 $stream = [IO.File]::Open($path, 'Append', 'Write', 'Read')
 try {

@@ -28,12 +28,15 @@ function Read-OinMap($file) {
         $size=[Convert]::ToUInt64($Matches[3],16)
         $load=$Matches[4]
         if (!$size) { continue }
-        $owners=@($regions | Where-Object { $addr -ge $_.start -and $addr -lt ($_.start+$_.size) })
+        $sectionEnd=[decimal]$addr+$size
+        $owners=@($regions | Where-Object {
+            $_.size -and [decimal]$addr -lt ([decimal]$_.start+$_.size) -and $sectionEnd -gt $_.start
+        })
         if ($owners.Count -gt 1) { throw "区域重叠 $name" }
         $region=$null
         if ($owners.Count) {
             $region=$owners[0].name
-            if ($addr+$size -gt $owners[0].start+$owners[0].size) { throw "段越界 $name" }
+            if ($addr -lt $owners[0].start -or $sectionEnd -gt ([decimal]$owners[0].start+$owners[0].size)) { throw "段越界 $name" }
         }
         $sections+=[pscustomobject]@{name=$name; region=$region; vma=$addr; bytes=$size; explicitLmaHex=$load}
     }
@@ -42,8 +45,8 @@ function Read-OinMap($file) {
         $end=$r.start
         $used=0
         foreach ($s in ($sections | Where-Object region -CEQ $r.name | Sort-Object vma)) {
-            if ($s.vma -lt $end) { throw "输出段重叠 $($s.name)" }
-            $end=$s.vma+$s.bytes
+            if ([decimal]$s.vma -lt $end) { throw "输出段重叠 $($s.name)" }
+            $end=[decimal]$s.vma+$s.bytes
             $used+=$s.bytes
         }
         $r.vmaBytes=$used

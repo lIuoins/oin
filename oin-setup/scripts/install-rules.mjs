@@ -111,34 +111,39 @@ function checkOverride(agent) {
     }
 }
 
+function findRule(text, rule) {
+    const pattern = new RegExp(
+        `^<!-- ${escapeRegExp(rule.marker)} sha256=([A-F0-9]{64})(?: sep=([012]))? -->\\r?\\n([\\s\\S]*?)\\r?\\n<!-- \\/${escapeRegExp(rule.marker)} -->(?=\\r?$)`,
+        'm'
+    );
+    const markerHits = (text.match(new RegExp(escapeRegExp(rule.marker), 'gi')) || []).length;
+    return { markerHits, match: pattern.exec(text) };
+}
+
 function planRuleInText(raw, rule, body) {
     const bom = raw.startsWith('\uFEFF') ? '\uFEFF' : '';
     const text = raw.slice(bom.length);
     const nl = text.includes('\r\n') ? '\r\n' : '\n';
     const hash = sha256Hex(body);
     const end = `<!-- /${rule.marker} -->`;
-    const block = `<!-- ${rule.marker} sha256=${hash} -->\n${body}\n${end}`.replaceAll('\n', nl);
-    const pattern = new RegExp(
-        `^<!-- ${escapeRegExp(rule.marker)} sha256=([A-F0-9]{64}) -->\\r?\\n([\\s\\S]*?)\\r?\\n<!-- \\/${escapeRegExp(rule.marker)} -->(?=\\r?$)`,
-        'm'
-    );
-    const markerHits = (text.match(new RegExp(escapeRegExp(rule.marker), 'gi')) || []).length;
-    const match = pattern.exec(text);
-
+    const { markerHits, match } = findRule(text, rule);
+    const separators = !text ? 0 : text.endsWith('\n') ? 1 : 2;
+    const metadata = match && !match[2] ? '' : ` sep=${match?.[2] ?? separators}`;
+    const block = `<!-- ${rule.marker} sha256=${hash}${metadata} -->\n${body}\n${end}`.replaceAll('\n', nl);
     if (markerHits === 0) {
         const normalizedBody = body.replaceAll('\n', nl);
         if (text.includes(normalizedBody)) {
             throw new Error(`已存在未受管的 ${rule.label} 文本，请先人工核对`);
         }
         const action = raw.length === 0 ? 'create' : 'append';
-        const sep = text.length === 0 ? '' : (text.endsWith('\n') ? nl : nl + nl);
+        const sep = nl.repeat(separators);
         return { action, next: raw + sep + block + nl, block, match: null };
     }
     if (markerHits !== 2 || !match) {
         throw new Error(`${rule.marker} 标记重复或损坏，请先人工核对`);
     }
     const storedHash = match[1];
-    const currentBody = match[2].replace(/\r\n/g, '\n');
+    const currentBody = match[3].replace(/\r\n/g, '\n');
     if (sha256Hex(currentBody) !== storedHash) {
         throw new Error(`${rule.label} 受管区已被手动修改，已跳过以免覆盖`);
     }
@@ -152,25 +157,35 @@ function planRuleInText(raw, rule, body) {
 function removeRuleFromText(raw, rule) {
     const bom = raw.startsWith('\uFEFF') ? '\uFEFF' : '';
     const text = raw.slice(bom.length);
-    const pattern = new RegExp(
-        `^<!-- ${escapeRegExp(rule.marker)} sha256=([A-F0-9]{64}) -->\\r?\\n([\\s\\S]*?)\\r?\\n<!-- \\/${escapeRegExp(rule.marker)} -->(?=\\r?$)`,
-        'm'
-    );
-    const markerHits = (text.match(new RegExp(escapeRegExp(rule.marker), 'gi')) || []).length;
-    const match = pattern.exec(text);
+    const { markerHits, match } = findRule(text, rule);
     if (markerHits === 0) return { action: 'absent', next: raw };
     if (markerHits !== 2 || !match) {
         throw new Error(`${rule.marker} 标记重复或损坏，无法自动卸载`);
     }
     const storedHash = match[1];
-    const currentBody = match[2].replace(/\r\n/g, '\n');
+    const currentBody = match[3].replace(/\r\n/g, '\n');
     if (sha256Hex(currentBody) !== storedHash) {
         throw new Error(`${rule.label} 受管区已被手动修改，拒绝自动卸载`);
     }
-    const before = text.slice(0, match.index).replace(/\r?\n$/, '');
-    const after = text.slice(match.index + match[0].length).replace(/^\r?\n/, '');
-    const merged = before && after ? `${before}\n\n${after}` : (before || after);
-    return { action: 'remove', next: bom + (merged ? merged.replace(/\n*$/, '\n') : '') };
+    let before = text.slice(0, match.index);
+    let after = text.slice(match.index + match[0].length).replace(/^\r?\n/, '');
+    // 旧版未记录分隔符，只移除可辨认的一个空行。
+    if (match[2] === undefined) {
+        before = before.replace(/(\r?\n)\r?\n$/, '$1');
+        if (!before) after = after.replace(/^\r?\n(?=<!-- OIN:(?:communication|usage) sha256=)/, '');
+    } else {
+        const nl = match[0].includes('\r\n') ? '\r\n' : '\n';
+        const sep = nl.repeat(Number(match[2]));
+        // 连续安装时，后一块接管首块与正文之间的分隔符。
+        const adjacent = /^(?:\r?\n)(<!-- OIN:(?:communication|usage) sha256=[A-F0-9]{64} sep=)1 -->/;
+        if (adjacent.test(after)) {
+            after = after.replace(adjacent, (_, prefix) => prefix + match[2] + ' -->');
+        } else if (sep && before.endsWith(sep)) {
+            before = before.slice(0, -sep.length);
+            if (before && after && !before.endsWith('\n') && !/^\r?\n/.test(after)) before += nl;
+        }
+    }
+    return { action: 'remove', next: bom + before + after };
 }
 
 function processAgent(agent, ruleKeys, mode) {
@@ -261,22 +276,30 @@ function printReports(reports, mode) {
 
 function parseArgs(argv) {
     const opts = { mode: null, targets: null, rules: ['communication', 'usage'], json: false, help: false };
+    const seen = new Set();
     for (let i = 0; i < argv.length; i++) {
-        const a = argv[i];
-        if (a === '--check') opts.mode = 'check';
-        else if (a === '--apply') opts.mode = 'apply';
-        else if (a === '--uninstall') opts.mode = 'uninstall';
-        else if (a === '--json') opts.json = true;
-        else if (a === '-h' || a === '--help') opts.help = true;
-        else if (a === '--target') opts.targets = (argv[++i] || '').split(',').map(s => s.trim()).filter(Boolean);
-        else if (a === '--rule') {
+        const a = argv[i] === '-h' ? '--help' : argv[i];
+        if (seen.has(a)) throw new Error('重复参数: ' + a);
+        seen.add(a);
+        if (['--check', '--apply', '--uninstall'].includes(a)) {
+            if (opts.mode) throw new Error('操作模式互斥');
+            opts.mode = a.slice(2);
+        } else if (a === '--json') opts.json = true;
+        else if (a === '--help') opts.help = true;
+        else if (a === '--target' || a === '--rule') {
             const v = argv[++i];
-            if (v === 'all') opts.rules = ['communication', 'usage'];
-            else if (RULES[v]) opts.rules = [v];
-            else throw new Error(`未知 --rule 参数: ${v}`);
-        } else {
-            throw new Error(`未知参数: ${a}`);
-        }
+            if (!v?.trim() || v.startsWith('-')) throw new Error(a + ' 缺少参数值');
+            if (a === '--target') {
+                const ids = v.split(',').map(s => s.trim());
+                if (ids.some(id => !id) || new Set(ids).size !== ids.length || (ids.includes('all') && ids.length > 1)) {
+                    throw new Error('无效 --target 参数: ' + v);
+                }
+                opts.targets = ids;
+            } else if (v !== 'all') {
+                if (!Object.hasOwn(RULES, v)) throw new Error('未知 --rule 参数: ' + v);
+                opts.rules = [v];
+            }
+        } else throw new Error('未知参数: ' + a);
     }
     return opts;
 }
@@ -288,7 +311,7 @@ function filterAgents(all, targetIds) {
     return all.filter(a => targetIds.includes(a.id));
 }
 
-async function interactive(all) {
+async function interactive(all, rules) {
     const rl = createInterface({ input: stdin, output: stdout });
     try {
         console.log('=== OIN 全局规则安装工具 ===');
@@ -310,10 +333,11 @@ async function interactive(all) {
         const choice = (await rl.question('\n请输入编号 [1]: ')).trim() || '1';
         if (choice === '0') return 0;
 
-        const rules = ['communication', 'usage'];
+        if (!['1', '2', '3', '4'].includes(choice)) throw new Error('无效操作编号');
         if (choice === '2') {
-            printReports(all.map(a => processAgent(a, rules, 'check')), 'check');
-            return 0;
+            const reports = all.map(a => processAgent(a, rules, 'check'));
+            printReports(reports, 'check');
+            return reports.some(r => r.error) ? 1 : 0;
         }
 
         let selected = installed;
@@ -321,14 +345,17 @@ async function interactive(all) {
             console.log('\n可选择：');
             installed.forEach((a, idx) => console.log(`  ${idx + 1}. ${a.label} (${a.target})`));
             const raw = (await rl.question('输入编号（逗号分隔）: ')).trim();
-            const indices = raw.split(',').map(s => Number(s.trim()) - 1).filter(i => i >= 0 && i < installed.length);
-            if (!indices.length) { console.log('未选择有效目标，已取消。'); return 0; }
-            selected = [...new Set(indices)].map(i => installed[i]);
+            const indices = raw.split(',').map(s => Number(s.trim()) - 1);
+            if (indices.some(i => !Number.isInteger(i) || i < 0 || i >= installed.length) || new Set(indices).size !== indices.length) {
+                throw new Error('目标编号无效或重复');
+            }
+            selected = indices.map(i => installed[i]);
         }
 
         if (choice === '4') {
             const preview = selected.map(a => processAgent(a, rules, 'uninstall-preview'));
             printReports(preview, 'check');
+            if (preview.some(r => r.error)) return 1;
             const needChange = preview.some(r => !r.error && Object.values(r.rules).includes('remove'));
             if (!needChange) { console.log('没有需要卸载的受管区块。'); return 0; }
             const ok = (await rl.question('确认卸载上述受管区块？(y/N): ')).trim().toLowerCase();
@@ -358,20 +385,20 @@ async function interactive(all) {
 
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
+    const agents = filterAgents(buildAgents(), opts.targets);
     if (opts.help) {
         console.log('用法: node oin-setup/scripts/install-rules.mjs [--check|--apply|--uninstall] [--target codex,claude,antigravity|all] [--rule communication|usage|all] [--json]');
         return;
     }
-    const all = detectAgents(buildAgents());
+    const selected = detectAgents(agents);
     if (!opts.mode) {
         if (!stdin.isTTY) {
             opts.mode = 'check';
         } else {
-            process.exitCode = await interactive(all);
+            process.exitCode = await interactive(selected, opts.rules);
             return;
         }
     }
-    const selected = filterAgents(all, opts.targets);
     const reports = selected.map(a => processAgent(a, opts.rules, opts.mode));
     if (opts.json) console.log(JSON.stringify(reports, null, 2));
     else printReports(reports, opts.mode);
